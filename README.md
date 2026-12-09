@@ -46,7 +46,7 @@ flowchart TD
     G --> A
 ```
 
-DAG: Request → Approval → Input + Recipe → OPC → Verification → Output. 의존성은 Provider의 명시적 edge만 신뢰하며 DAG 검증 후 NetworkX로 계산합니다. 관측된 FAILED 이벤트와 파생 BLOCKED 이벤트를 분리합니다. 단순히 앞서 발생한 오류라는 이유로 다른 FAILED를 연쇄 오류로 단정하지 않습니다. 영향 범위는 구조적 후속 노드이며 실제 실패 여부와 별도로 표시합니다. 우선순위는 구조적 영향 범위 크기와 관측 시각 기준으로 정렬합니다. 재개 후보는 알려진 오류의 해당 단계이며 실제 체크포인트/권한 확인 후 사람의 승인이 필요합니다. 원인 불명 또는 상위 실패의 영향이 있는 별도 실패는 재개 판단을 보류합니다.
+DAG: Request → Approval → Input + Recipe → OPC → Verification → Output. UI의 보라색 점선은 원인 후보 관계이며 공정 의존성에 포함되지 않습니다. 최초 관측 실패는 단계별 최신 상태에서 아직 실패 상태인 이벤트 중 가장 이른 관측 시각을 의미합니다. 의존성은 Provider의 명시적 edge만 신뢰하며 DAG 검증 후 NetworkX로 계산합니다. 관측된 FAILED 이벤트와 파생 BLOCKED 이벤트를 분리합니다. 단순히 앞서 발생한 오류라는 이유로 다른 FAILED를 연쇄 오류로 단정하지 않습니다. 영향 범위는 구조적 후속 노드이며 실제 실패 여부와 별도로 표시합니다. 우선순위는 구조적 영향 범위 크기와 관측 시각 기준으로 정렬합니다. 재개 후보는 알려진 오류의 해당 단계이며 실제 체크포인트/권한 확인 후 사람의 승인이 필요합니다. 원인 불명 또는 상위 실패의 영향이 있는 별도 실패는 재개 판단을 보류합니다.
 
 ## Integration contracts
 - `JobProvider.get(scenario)` → Job: node/edge/event 데이터. RealProvider는 신뢰된 사내 어댑터 callable 주입 필요.
@@ -65,7 +65,10 @@ DAG: Request → Approval → Input + Recipe → OPC → Verification → Output
 ## Evaluation
 `tests/test_engine.py`: 독립적인 정답 fixture로 정상/단일/연쇄/복합/불명 시나리오, DAG 검증, 선행 실패 및 완료 노드 처리, 설명기 격리 검증.
 `tests/test_api.py`: 실행 및 SQLite 저장/조회, 잘못된 요청 확인.
-이 커밋 작성 시점에는 이 환경에서 신규 저장소 코드를 직접 실행하거나 npm 의존성을 다운로드할 수 없었으므로, 테스트 통과 및 빌드 성공을 주장하지 않습니다. GitHub Actions 또는 로컬 실행 결과로 검증해야 합니다.
+### 확인된 CI 결과 (2026-12-09)
+- [GitHub Actions run #1](https://github.com/josephuk77/opc-flow-intelligence/actions/runs/48197573357): 백엔드 **16 passed, 1 warning (0.49s)**, 프론트엔드 npm install 및 Vite production build 성공.
+- 원인 후보 노드 시각화 추가 커밋은 [run #2](https://github.com/josephuk77/opc-flow-intelligence/actions/runs/48197641085)에서 확인 가능.
+- 브라우저 종단 간 테스트 및 실제 데이터 검증은 아직 수행하지 않았습니다. 합성 데이터 성능을 실제 현장 정확도로 해석할 수 없습니다.
 
 ## Security
 Synthetic data only. 운영 로그·설계 데이터·접속 정보·내부 매뉴얼을 공개 저장소에 업로드하지 마세요. 실제 공정 단계 및 오류 코드는 현업 확인 필요.
