@@ -21,7 +21,7 @@ cd frontend
 npm install
 npm run dev
 ```
-http://localhost:5173 접속. API docs: http://127.0.0.1:8500/docs.
+http://localhost:8501 접속. API docs: http://127.0.0.1:8500/docs.
 빌드: `cd frontend && npm run build`. 백엔드 테스트: 루트에서 `python -m pytest -q`.
 Docker 없이 실행 가능합니다. SQLite는 기본 `data/runs.db`에 생성됩니다. `OPC_DB_PATH`로 변경할 수 있습니다.
 
