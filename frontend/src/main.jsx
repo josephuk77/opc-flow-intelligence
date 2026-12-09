@@ -41,13 +41,23 @@ function App(){
     catch(e){setError(e.message)}finally{setBusy(false)}
   }
   useEffect(()=>{api('/api/scenarios').then(setScenarios).catch(e=>setError(e.message));execute('cascade')},[])
-  const nodes=useMemo(()=>(result?.nodes||[]).map(n=>({id:n.id,type:'stage',position:{x:n.x,y:n.y},data:n,selected:n.id===selected,draggable:false})),[result,selected])
-  const edges=useMemo(()=>(result?.edges||[]).map(e=>{
+  const nodes=useMemo(()=>{
+    const stages=(result?.nodes||[]).map(n=>({id:n.id,type:'stage',position:{x:n.x,y:n.y},data:n,selected:n.id===selected,draggable:false}))
+    const causes=(result?.failures||[]).map(f=>{
+      const stage=result.nodes.find(n=>n.id===f.stage)
+      return {id:'cause-'+f.stage,position:{x:stage.x,y:stage.y+(stage.id==='recipe'?125:-125)},data:{stage:f.stage,label:'원인 후보 · '+f.candidate.cause,status:f.candidate.known?'RUNNING':'PENDING'},sourcePosition:stage.id==='recipe'?Position.Top:Position.Bottom,draggable:false,style:{width:155,fontSize:11,background:'#f4efff',border:'1px dashed #8266c5',color:'#563d8d',borderRadius:8,padding:10}}
+    })
+    return [...stages,...causes]
+  },[result,selected])
+  const edges=useMemo(()=>{const flow=(result?.edges||[]).map(e=>{
     const target=result.nodes.find(n=>n.id===e.target)
     const blocked=target.status==='BLOCKED'
     const color=blocked?'#bd851d':'#8c9db2'
     return {...e,id:e.source+'-'+e.target,type:'smoothstep',animated:false,style:{stroke:color,strokeWidth:2,strokeDasharray:blocked?'6 5':undefined},markerEnd:{type:MarkerType.ArrowClosed,color}}
-  }),[result])
+  })
+    const causes=(result?.failures||[]).map(f=>({id:'cause-edge-'+f.stage,source:'cause-'+f.stage,target:f.stage,type:'smoothstep',label:'후보',style:{stroke:'#8266c5',strokeDasharray:'4 4',strokeWidth:1.5},markerEnd:{type:MarkerType.ArrowClosed,color:'#8266c5'}}))
+    return [...flow,...causes]
+  },[result])
   const stageName=id=>result?.nodes.find(n=>n.id===id)?.label||id
   return <div className="shell">
     <aside><div className="brand"><span>◈</span> OPC FLOW<small>INTELLIGENCE / PoC</small></div><p className="nav active">▦ 공정 분석</p><p className="muted sidebar-label">최근 분석 이력</p>
@@ -64,8 +74,8 @@ function App(){
         <div><small>재개 판단</small><strong>{result.decision==='REVIEW'?'검토 필요':result.decision==='CANDIDATE'?'후보 제안':'해당 없음'}</strong></div>
       </section>
       <section className="workspace"><article className="panel flow"><div className="panel-head"><div><h2>공정 의존성 그래프</h2><small>노드를 선택하면 근거와 대응 방법이 표시됩니다.</small></div><span className="muted">DAG · NetworkX</span></div>
-        <div className="graph"><ReactFlow key={run.id} nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_,n)=>setSelected(n.id)} fitView fitViewOptions={{padding:.17}} minZoom={.25} maxZoom={2} nodesConnectable={false} nodesDraggable={false} proOptions={{hideAttribution:false}}><Background gap={20} color="#dce5ee"/><Controls showInteractive={false}/><MiniMap nodeColor={n=>colors[n.data.status]} pannable zoomable/></ReactFlow></div>
-        <div className="legend">{Object.entries(labels).map(([k,v])=><span key={k}><i style={{background:colors[k]}}/>{v}</span>)}<span>점선 = 차단된 단계로 향하는 의존성</span></div>
+        <div className="graph"><ReactFlow key={run.id} nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodeClick={(_,n)=>setSelected(n.data.stage||n.id)} fitView fitViewOptions={{padding:.17}} minZoom={.25} maxZoom={2} nodesConnectable={false} nodesDraggable={false} proOptions={{hideAttribution:false}}><Background gap={20} color="#dce5ee"/><Controls showInteractive={false}/><MiniMap nodeColor={n=>colors[n.data.status]} pannable zoomable/></ReactFlow></div>
+        <div className="legend">{Object.entries(labels).map(([k,v])=><span key={k}><i style={{background:colors[k]}}/>{v}</span>)}<span>황색 점선 = 차단된 단계 · 보라색 점선 = 원인 후보 관계</span></div>
       </article><article className="panel detail"><div className="panel-head"><div><h2>단계 상세</h2><small>{node?.label||'노드를 선택하세요'}</small></div>{node&&<span style={{color:colors[node.status]}}>{labels[node.status]}</span>}</div>
         {node&&<div className="details-body">
           {failure?<><h3>원인 후보</h3><p className="cause">{failure.candidate.cause}</p><p>{failure.explanation}</p><h3>구조적 영향 범위</h3><div className="tags">{failure.impact.length?failure.impact.map(id=><span key={id}>{stageName(id)}</span>):'후속 단계 없음'}</div><h3>재개 후보</h3><p>{failure.restart?stageName(failure.restart)+' · 담당자 검토 필요':'판단 보류 · 추가 근거 필요'}</p><h3>관련 문서</h3>{failure.documents.length?failure.documents.map(d=><div className="document" key={d.id}><b>{d.title}</b><small>{d.id} / 합성</small><p>{d.excerpt}</p></div>):<p>관련 근거 문서 없음</p>}</>:<><h3>관측 상태</h3><p>{labels[node.observed_status]}{node.derived?' · 상위 실패로 차단 추론':''}</p>{node.blocked_by.length>0&&<p>상위 실패: {node.blocked_by.map(stageName).join(', ')}</p>}</>}
